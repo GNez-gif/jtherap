@@ -1,18 +1,14 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Mail, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { Turnstile, TurnstileInstance } from "@marsidev/react-turnstile";
-import { TURNSTILE_SITE_KEY } from "@/lib/turnstile";
 
 const SubscribeBar = () => {
   const { toast } = useToast();
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
-  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
-  const turnstileRef = useRef<TurnstileInstance>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -20,35 +16,17 @@ const SubscribeBar = () => {
       toast({ title: "Please enter your email", variant: "destructive" });
       return;
     }
-    if (!turnstileToken) {
-      toast({ title: "Please complete the verification", variant: "destructive" });
-      return;
-    }
     setLoading(true);
     try {
-      const id = crypto.randomUUID();
-      const { error } = await supabase.functions.invoke("send-transactional-email", {
-        body: {
-          templateName: "new-signup-notification",
-          idempotencyKey: `signup-notify-${id}`,
-          turnstileToken,
-          templateData: {
-            source: "subscribe",
-            email,
-            submittedAt: new Date().toISOString(),
-          },
-        },
+      const { data, error } = await supabase.functions.invoke("mailchimp-subscribe", {
+        body: { email },
       });
       if (error) throw error;
-      toast({ title: "You're subscribed! 🎉", description: "We'll be in touch with health tips soon." });
+      toast({ title: "You're subscribed! 🎉", description: "Watch your inbox for health tips." });
       setEmail("");
-      turnstileRef.current?.reset();
-      setTurnstileToken(null);
     } catch (err) {
       console.error(err);
       toast({ title: "Something went wrong", description: "Please try again later.", variant: "destructive" });
-      turnstileRef.current?.reset();
-      setTurnstileToken(null);
     } finally {
       setLoading(false);
     }
@@ -84,16 +62,6 @@ const SubscribeBar = () => {
             {loading ? "Subscribing..." : "Subscribe"}
           </Button>
         </form>
-        <div className="mt-4 flex justify-center">
-          <Turnstile
-            ref={turnstileRef}
-            siteKey={TURNSTILE_SITE_KEY}
-            onSuccess={setTurnstileToken}
-            onExpire={() => setTurnstileToken(null)}
-            onError={() => setTurnstileToken(null)}
-            options={{ theme: "light", size: "flexible" }}
-          />
-        </div>
       </div>
     </section>
   );

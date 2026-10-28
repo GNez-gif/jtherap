@@ -1,17 +1,4 @@
 project_id = "zdenoowepxpfngifrofh"
 
-[functions]
-  [functions.admin-email-logs]
-    verify_jwt = true
-  [functions.auth-email-hook]
-    verify_jwt = false
-  [functions.handle-email-suppression]
-    verify_jwt = false
-  [functions.handle-email-unsubscribe]
-    verify_jwt = false
-  [functions.preview-transactional-email]
-    verify_jwt = false
-  [functions.process-email-queue]
-    verify_jwt = true
-  [functions.send-transactional-email]
-    verify_jwt = true
+[functions.mailchimp-subscribe]
+verify_jwt = false
