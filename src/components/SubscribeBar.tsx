@@ -22,7 +22,7 @@ const SubscribeBar = () => {
         body: { email },
       });
       if (error) throw error;
-      toast({ title: "You're subscribed! 🎉", description: "Watch your inbox for health tips." });
+      toast({ title: "Almost there!", description: "Check your inbox and confirm your email to start getting health tips." });
       setEmail("");
     } catch (err) {
       console.error(err);

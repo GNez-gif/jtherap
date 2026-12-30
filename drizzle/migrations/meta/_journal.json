@@ -15,6 +15,13 @@
       "when": 1798655247684,
       "tag": "0001_tighten_booking_assistant_questions_insert",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798655761214,
+      "tag": "0002_lock_down_email_queue_and_role_functions",
+      "breakpoints": true
     }
   ]
 }

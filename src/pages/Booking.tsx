@@ -23,7 +23,18 @@ const Booking = () => {
     script.src = "https://intakeq.com/js/widget.min.js?1";
     document.head.appendChild(script);
 
-    const handleMessage = (e: any) => {
+    const isIntakeqOrigin = (origin: string) => {
+      try {
+        const { protocol, hostname } = new URL(origin);
+        return protocol === "https:" && (hostname === "intakeq.com" || hostname.endsWith(".intakeq.com"));
+      } catch {
+        return false;
+      }
+    };
+
+    const handleMessage = (e: MessageEvent) => {
+      // Only trust booking confirmations sent by the IntakeQ booking widget
+      if (!isIntakeqOrigin(e.origin)) return;
       if (e.data && e.data.event === "intakeq.appointment_booked") {
         setBooked(true);
         (window as any).gtag && (window as any).gtag("event", "consult_booked", {

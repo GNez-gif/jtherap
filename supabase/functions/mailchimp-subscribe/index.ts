@@ -1,79 +1,84 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { z } from "npm:zod@3.25.76";
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+const BodySchema = z.object({
+  email: z.string().trim().toLowerCase().email().max(254),
+  firstName: z.string().trim().max(100).optional(),
+  lastName: z.string().trim().max(100).optional(),
+  phone: z.string().trim().max(40).optional(),
+  message: z.string().max(5000).optional(),
+});
 
-serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+  if (req.method !== "POST") {
+    return json({ error: "Method not allowed" }, 405);
+  }
+
+  let raw: unknown;
+  try {
+    raw = await req.json();
+  } catch {
+    return json({ error: "Invalid request" }, 400);
+  }
+
+  const parsed = BodySchema.safeParse(raw);
+  if (!parsed.success) {
+    return json({ error: "Invalid request", fields: parsed.error.flatten().fieldErrors }, 400);
+  }
+  const { email, firstName, lastName, phone } = parsed.data;
+
+  const apiKey = Deno.env.get("MAILCHIMP_API_KEY");
+  const audienceId = Deno.env.get("MAILCHIMP_AUDIENCE_ID");
+  if (!apiKey || !audienceId) {
+    console.error("Mailchimp configuration is missing");
+    return json({ error: "Sign-up is unavailable right now." }, 500);
   }
 
   try {
-    const { email, firstName, lastName, phone, message } = await req.json();
-
-    if (!email) {
-      return new Response(JSON.stringify({ error: 'Email is required' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    const MAILCHIMP_API_KEY = Deno.env.get('MAILCHIMP_API_KEY');
-    const MAILCHIMP_AUDIENCE_ID = Deno.env.get('MAILCHIMP_AUDIENCE_ID');
-
-    if (!MAILCHIMP_API_KEY) {
-      throw new Error('MAILCHIMP_API_KEY is not configured');
-    }
-    if (!MAILCHIMP_AUDIENCE_ID) {
-      throw new Error('MAILCHIMP_AUDIENCE_ID is not configured');
-    }
-
-    // Extract data center from API key (e.g., "us21")
-    const dc = MAILCHIMP_API_KEY.split('-').pop();
-    const url = `https://${dc}.api.mailchimp.com/3.0/lists/${MAILCHIMP_AUDIENCE_ID}/members`;
-
-    const response = await fetch(url, {
-      method: 'POST',
+    // Data center is the suffix of the API key (e.g. "us21")
+    const dc = apiKey.split("-").pop();
+    const response = await fetch(`https://${dc}.api.mailchimp.com/3.0/lists/${audienceId}/members`, {
+      method: "POST",
       headers: {
-        'Authorization': 'Basic ' + btoa(`anystring:${MAILCHIMP_API_KEY}`),
-        'Content-Type': 'application/json',
+        Authorization: "Basic " + btoa(`anystring:${apiKey}`),
+        "Content-Type": "application/json",
       },
       body: JSON.stringify({
         email_address: email,
-        status: 'subscribed',
+        // "pending" = double opt-in: Mailchimp emails the address a confirmation
+        // link, so nobody can be subscribed by someone else without agreeing.
+        status: "pending",
         merge_fields: {
-          FNAME: firstName || '',
-          LNAME: lastName || '',
-          PHONE: phone || '',
+          FNAME: firstName || "",
+          LNAME: lastName || "",
+          PHONE: phone || "",
         },
       }),
     });
 
-    const data = await response.json();
+    if (response.ok) return json({ success: true, confirmationRequired: true });
 
-    if (!response.ok) {
-      // If already subscribed, treat as success
-      if (data.title === 'Member Exists') {
-        return new Response(JSON.stringify({ success: true, message: 'Already subscribed' }), {
-          status: 200,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
-      }
-      throw new Error(`Mailchimp API error [${response.status}]: ${JSON.stringify(data)}`);
+    const data = await response.json().catch(() => ({}));
+    if (data?.title === "Member Exists") {
+      return json({ success: true, message: "Already on the list" });
     }
-
-    return new Response(JSON.stringify({ success: true }), {
-      status: 200,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    console.error("Mailchimp API error", response.status, data?.title);
+    if (response.status === 400) {
+      return json({ error: "That email address could not be added." }, 400);
+    }
+    return json({ error: "Sign-up is unavailable right now." }, 502);
   } catch (error) {
-    console.error('Error:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    return new Response(JSON.stringify({ error: errorMessage }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    console.error("Mailchimp request failed", error instanceof Error ? error.message : "unknown");
+    return json({ error: "Sign-up is unavailable right now." }, 500);
   }
 });
