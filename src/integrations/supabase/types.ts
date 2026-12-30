@@ -14,6 +14,31 @@ export type Database = {
   }
   public: {
     Tables: {
+      booking_assistant_questions: {
+        Row: {
+          context: string | null
+          created_at: string
+          email: string
+          id: string
+          question: string
+        }
+        ComputedFields: never
+        Insert: {
+          context?: string | null
+          created_at?: string
+          email: string
+          id?: string
+          question: string
+        }
+        Update: {
+          context?: string | null
+          created_at?: string
+          email?: string
+          id?: string
+          question?: string
+        }
+        Relationships: []
+      }
       email_send_log: {
         Row: {
           created_at: string

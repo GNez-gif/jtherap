@@ -3,6 +3,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { CheckCircle } from "lucide-react";
 import { captureUtmParams } from "@/lib/utm";
+import BookingAssistant from "@/components/BookingAssistant";
 
 const Booking = () => {
   const [booked, setBooked] = useState(false);
@@ -85,6 +86,7 @@ const Booking = () => {
                 </p>
               </div>
               <div id="intakeq" className="max-w-3xl mx-auto" />
+              <BookingAssistant />
             </>
           )}
         </div>
